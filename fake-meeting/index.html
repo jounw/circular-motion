@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -119,23 +119,23 @@
 <!-- ============ 설정 화면 ============ -->
 <div id="setup">
   <form class="card" id="setupForm">
-    <h1>가짜 화상회의 만들기</h1>
-    <p class="sub">이름을 정하고 회의를 시작하세요. 모든 동작은 브라우저 안에서만 일어납니다.</p>
+    <h1>Start a Meeting</h1>
+    <p class="sub">Enter your names and join. Everything runs locally in your browser.</p>
 
-    <label for="myName">내 이름</label>
-    <input type="text" id="myName" placeholder="예: Hong Gildong" value="" required maxlength="40">
+    <label for="myName">Your name</label>
+    <input type="text" id="myName" placeholder="e.g. John Smith" value="" required maxlength="40">
 
-    <label for="peerName">상대 이름</label>
-    <input type="text" id="peerName" placeholder="예: Jill Anderson" value="" required maxlength="40">
+    <label for="peerName">Other person's name</label>
+    <input type="text" id="peerName" placeholder="e.g. Jill Anderson" value="" required maxlength="40">
 
-    <label for="peerPhoto">상대 사진 (선택)</label>
+    <label for="peerPhoto">Other person's photo (optional)</label>
     <input type="file" id="peerPhoto" accept="image/*">
-    <div class="hint">없으면 이름 이니셜로 표시됩니다.</div>
+    <div class="hint">If empty, their initials are shown.</div>
 
-    <label for="myPhoto">내 사진 (선택, 카메라 꺼졌을 때 표시)</label>
+    <label for="myPhoto">Your photo (optional, shown when camera is off)</label>
     <input type="file" id="myPhoto" accept="image/*">
 
-    <button class="primary" type="submit">회의 시작</button>
+    <button class="primary" type="submit">Join Meeting</button>
   </form>
 </div>
 
@@ -291,7 +291,7 @@
       $('myVideo').srcObject = state.stream;
       state.camOn = true; renderControls();
     } catch (err) {
-      toast('카메라를 사용할 수 없습니다 (권한/HTTPS 확인)');
+      toast('Cannot access the camera (check permission / HTTPS)');
     }
   };
 
@@ -366,7 +366,7 @@
   };
 
   $('btnEnd').onclick = () => {
-    if (!confirm('회의를 종료할까요?')) return;
+    if (!confirm('End the meeting?')) return;
     stopShare();
     if (state.stream) { state.stream.getTracks().forEach(t => t.stop()); state.stream = null; }
     state.camOn = false; state.muted = true;
