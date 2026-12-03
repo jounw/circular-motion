@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meeting</title>
+<style>
+  :root {
+    --bg: #000;
+    --tile: #232323;
+    --bar: #1c1c1c;
+    --text: #e8e8e8;
+    --muted: #9a9a9a;
+    --green: #2d8cff;
+    --share-green: #2ec43c;
+    --speak: #d7f36a;
+    --red: #e02828;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", Roboto, sans-serif; overflow: hidden; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .hidden { display: none !important; }
+
+  /* ---------- Setup ---------- */
+  #setup { height: 100%; display: grid; place-items: center; padding: 16px; background: #111; }
+  .card { width: min(440px, 100%); background: #1e1e1e; border: 1px solid #333; border-radius: 12px; padding: 28px; }
+  .card h1 { margin: 0 0 4px; font-size: 20px; }
+  .card p.sub { margin: 0 0 20px; color: var(--muted); font-size: 13px; }
+  .card label { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
+  .card input[type=text] { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #444; background: #121212; color: var(--text); font-size: 15px; }
+  .card input[type=text]:focus { outline: 2px solid var(--green); border-color: transparent; }
+  .card input[type=file] { width: 100%; font-size: 13px; color: var(--muted); }
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; }
+  .primary { width: 100%; margin-top: 22px; padding: 12px; border-radius: 8px; background: var(--green); color: #fff; font-weight: 600; font-size: 15px; }
+  .primary:hover { filter: brightness(1.1); }
+  .hint { font-size: 12px; color: #777; margin-top: 4px; }
+
+  /* ---------- Meeting ---------- */
+  #meeting { height: 100%; display: flex; flex-direction: column; position: relative; background: #000; }
+  .topbar { height: 34px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; font-size: 12px; color: #ccc; flex: none; }
+  .topbar .left, .topbar .right { display: flex; align-items: center; gap: 10px; flex: 1; }
+  .topbar .right { justify-content: flex-end; }
+  .topbar .info { display: inline-flex; align-items: center; gap: 4px; }
+  .topbar .shield { color: #4cc35a; }
+  .rec { display: inline-flex; align-items: center; gap: 6px; }
+  .rec i { width: 8px; height: 8px; border-radius: 50%; background: var(--red); animation: blink 1.4s infinite; }
+  .rec.paused i { animation: none; background: #777; }
+  @keyframes blink { 50% { opacity: .25; } }
+  .viewbtn { border: 1px solid #444; padding: 3px 10px; border-radius: 5px; font-size: 12px; }
+
+  .stage { flex: 1; min-height: 0; display: flex; gap: 8px; padding: 4px 8px 8px; }
+  .tiles { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; min-width: 0; }
+  .tile { position: relative; background: var(--tile); border: 3px solid transparent; overflow: hidden;
+    display: grid; place-items: center; cursor: pointer; min-height: 0; }
+  .tile.speaking { border-color: var(--speak); }
+  .tile video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; transform: scaleX(-1); }
+  .avatar { height: 78%; aspect-ratio: 1; max-width: 80%; display: grid; place-items: center; font-size: clamp(32px, 7vw, 90px); font-weight: 600;
+    color: #fff; background-size: cover; background-position: center; border-radius: 2px; }
+  .tile.cam-off .avatar:not(.has-photo) { background: none !important; aspect-ratio: auto; height: auto; font-size: clamp(18px, 3vw, 34px); font-weight: 500; color: #ddd; }
+  .tile.cam-off .avatar:not(.has-photo) > span { display: none; }
+  .avatar.has-photo em { display: none; }
+  .namebar { position: absolute; left: 0; bottom: 0; display: flex; align-items: center; gap: 4px; padding: 2px 6px; font-size: 12px; background: rgba(0,0,0,.45); max-width: 100%; }
+  .namebar svg { width: 13px; height: 13px; }
+  .namebar .muted-ic { color: var(--red); }
+
+  /* Share layout */
+  .stage.sharing .tiles { flex: none; width: 200px; grid-template-columns: 1fr; grid-auto-rows: 120px; align-content: start; }
+  .stage.sharing .avatar { height: 70%; font-size: 30px; }
+  .shared { flex: 1; min-width: 0; background: #111; border: 1px solid #2a2a2a; display: none; position: relative; align-items: center; justify-content: center; overflow: hidden; }
+  .stage.sharing .shared { display: flex; }
+  .shared img, .shared video { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .shared iframe, .shared embed { width: 100%; height: 100%; border: 0; background: #fff; }
+  .shared pre { margin: 0; padding: 20px; width: 100%; height: 100%; overflow: auto; background: #fff; color: #111; font-size: 14px; white-space: pre-wrap; }
+  .shared .generic { text-align: center; color: #ccc; }
+  .shared .generic b { display: block; font-size: 18px; margin-top: 10px; word-break: break-all; }
+  .shared .paused-ov { position: absolute; inset: 0; background: rgba(0,0,0,.65); display: none; place-items: center; font-size: 22px; letter-spacing: 2px; }
+  .shared.paused .paused-ov { display: grid; }
+  .shared .who { position: absolute; left: 0; top: 0; background: rgba(0,0,0,.55); padding: 2px 8px; font-size: 12px; z-index: 2; }
+
+  /* Share toolbar (top center) */
+  .sharebar { position: absolute; top: 0; left: 50%; transform: translateX(-50%); z-index: 20; display: none; flex-direction: column; align-items: stretch; width: 260px; }
+  .sharebar.on { display: flex; }
+  .sharebar .tools { display: flex; justify-content: space-around; background: #232323; border: 1px solid #3a3a3a; border-radius: 0 0 6px 6px; padding: 6px 2px 4px; }
+  .sharebar .tools button { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; padding: 2px 6px; border-radius: 4px; }
+  .sharebar .tools button:hover { background: #333; }
+  .sharebar .tools svg { width: 20px; height: 20px; }
+  .sharebar .tools .ns svg { color: var(--share-green); }
+  .sharebar .status { margin: 4px auto 0; display: flex; align-items: stretch; font-size: 11px; background: var(--share-green); color: #fff; border-radius: 3px; overflow: hidden; }
+  .sharebar .status span { padding: 2px 8px; display: inline-flex; align-items: center; gap: 4px; }
+  .sharebar .status button { background: var(--red); color: #fff; padding: 2px 10px; font-weight: 600; }
+
+  /* Bottom toolbar */
+  .toolbar { flex: none; height: 56px; background: var(--bar); display: flex; align-items: center; justify-content: space-between; padding: 0 6px; overflow-x: auto; scrollbar-width: none; }
+  .toolbar::-webkit-scrollbar { display: none; }
+  .toolbar .grp { display: flex; align-items: center; }
+  .tb { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 8px; min-width: 56px; border-radius: 6px; font-size: 11px; color: #ddd; white-space: nowrap; position: relative; }
+  .tb:hover { background: #2c2c2c; }
+  .tb.off svg { color: var(--red); }
+  .tb.green svg { color: var(--share-green); }
+  .tb .badge { position: absolute; top: 0; left: 50%; margin-left: 6px; font-size: 10px; }
+  .end { background: transparent; color: #f04b4b; font-weight: 600; font-size: 14px; padding: 8px 12px; white-space: nowrap; }
+  .end:hover { background: #2c2c2c; }
+  .toast { position: absolute; bottom: 70px; left: 50%; transform: translateX(-50%); background: #333; color: #eee; padding: 8px 14px; border-radius: 6px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 30; }
+  .toast.on { opacity: 1; }
+
+  @media (max-width: 700px) {
+    .tiles { grid-template-columns: 1fr; grid-auto-rows: 1fr; }
+    .stage.sharing { flex-direction: column; }
+    .stage.sharing .tiles { width: auto; grid-template-columns: 1fr 1fr; grid-auto-rows: 90px; }
+    .sharebar { width: 230px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ 설정 화면 ============ -->
+<div id="setup">
+  <form class="card" id="setupForm">
+    <h1>가짜 화상회의 만들기</h1>
+    <p class="sub">이름을 정하고 회의를 시작하세요. 모든 동작은 브라우저 안에서만 일어납니다.</p>
+
+    <label for="myName">내 이름</label>
+    <input type="text" id="myName" placeholder="예: Hong Gildong" value="" required maxlength="40">
+
+    <label for="peerName">상대 이름</label>
+    <input type="text" id="peerName" placeholder="예: Jill Anderson" value="" required maxlength="40">
+
+    <label for="peerPhoto">상대 사진 (선택)</label>
+    <input type="file" id="peerPhoto" accept="image/*">
+    <div class="hint">없으면 이름 이니셜로 표시됩니다.</div>
+
+    <label for="myPhoto">내 사진 (선택, 카메라 꺼졌을 때 표시)</label>
+    <input type="file" id="myPhoto" accept="image/*">
+
+    <button class="primary" type="submit">회의 시작</button>
+  </form>
+</div>
+
+<!-- ============ 회의 화면 ============ -->
+<div id="meeting" class="hidden">
+  <div class="topbar">
+    <div class="left">
+      <span class="info"><svg viewBox="0 0 24 24" style="width:14px;height:14px"><circle cx="12" cy="12" r="9"/><path d="M12 8v.01M12 11v5"/></svg></span>
+      <span class="info shield"><svg viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg></span>
+      <span class="rec" id="recInd"><i></i>Recording...</span>
+    </div>
+    <div class="info">Meeting ID: <span id="mid">374-398-364</span></div>
+    <div class="right"><button class="viewbtn" id="viewBtn">Speaker View</button></div>
+  </div>
+
+  <div class="sharebar" id="sharebar">
+    <div class="tools">
+      <button class="ns" id="newShare"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="1.5"/><path d="M12 14V8M9 10.5L12 8l3 2.5M8 21h8"/></svg>New Share</button>
+      <button id="pauseShare"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg><span id="pauseLbl">Pause Share</span></button>
+      <button data-noop="Annotate"><svg viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg>Annotate</button>
+      <button data-noop="Remote Control"><svg viewBox="0 0 24 24"><path d="M6 3l12 8-5 1-2 5z"/></svg>Remote Control</button>
+      <button data-noop="More"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>More</button>
+    </div>
+    <div class="status">
+      <span><svg viewBox="0 0 24 24" style="width:12px;height:12px"><path d="M4 12l5 5L20 6"/></svg>ID: <span class="mid2">374-398-364</span></span>
+      <button id="stopShare">Stop Share</button>
+    </div>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="shared" id="shared"></div>
+    <div class="tiles" id="tiles">
+      <div class="tile" id="tileMe">
+        <video id="myVideo" autoplay playsinline muted class="hidden"></video>
+        <div class="avatar" id="meAvatar"><span id="meInit"></span><em id="meNameBig" style="font-style:normal"></em></div>
+        <div class="namebar"><span id="meMic"></span><span id="meLabel"></span></div>
+      </div>
+      <div class="tile speaking" id="tilePeer">
+        <div class="avatar" id="peerAvatar"><span id="peerInit"></span></div>
+        <div class="namebar"><span id="peerLabel"></span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="grp">
+      <button class="tb" id="btnMute"><span id="muteIc"></span><span id="muteLbl">Mute</span></button>
+      <button class="tb" id="btnVideo"><span id="videoIc"></span><span id="videoLbl">Start Video</span></button>
+    </div>
+    <div class="grp">
+      <button class="tb" data-noop="Invite"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M19 8v6M16 11h6"/></svg>Invite</button>
+      <button class="tb" data-noop="Manage Participants"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 5a3.5 3.5 0 010 6M18 14c2.5.5 3.5 2.5 3.5 5"/></svg>Manage Participants<span class="badge">2</span></button>
+      <button class="tb" data-noop="Polls"><svg viewBox="0 0 24 24"><path d="M6 20V10M12 20V4M18 20v-7"/></svg>Polls</button>
+      <button class="tb green" id="btnShare"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="1.5"/><path d="M12 14V8M9 10.5L12 8l3 2.5M8 21h8"/></svg>Share Screen</button>
+      <button class="tb" data-noop="Chat"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg>Chat</button>
+      <button class="tb" id="btnRec"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 9v6M15 9v6"/></svg><span id="recLbl">Pause/Stop Recording</span></button>
+      <button class="tb" data-noop="Closed Caption"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 10c-2-1.5-4 0-4 2s2 3.500 4 2M18 10c-2-1.5-4 0-4 2s2 3.500 4 2"/></svg>Closed Caption</button>
+      <button class="tb" data-noop="Breakout Rooms"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/></svg>Breakout Rooms</button>
+      <button class="tb" data-noop="Reactions"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14c1 2 2.500 3 4 3s3-1 4-3M9 9.500v.01M15 9.500v.01"/></svg>Reactions</button>
+      <button class="tb" data-noop="More"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>More</button>
+    </div>
+    <div class="grp"><button class="end" id="btnEnd">End Meeting</button></div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<input type="file" id="shareFile" class="hidden">
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+
+  // ---------- 아이콘 ----------
+  const IC = {
+    mic: '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>',
+    micOff: '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3M4 4l16 16" style="stroke:#e02828"/></svg>',
+    cam: '<svg viewBox="0 0 24 24"><rect x="3" y="6" width="12" height="12" rx="2"/><path d="M15 10l6-3v10l-6-3"/></svg>',
+    camOff: '<svg viewBox="0 0 24 24"><rect x="3" y="6" width="12" height="12" rx="2"/><path d="M15 10l6-3v10l-6-3M3 3l18 18" style="stroke:#e02828"/></svg>',
+  };
+
+  const state = { myName: '', peerName: '', peerPhoto: '', myPhoto: '', muted: true, camOn: false, stream: null,
+                  sharing: false, paused: false, fileUrl: null, recPaused: false };
+
+  const initials = n => n.trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase() || '?';
+  const colors = ['#5b7fa6', '#a65b7f', '#6aa65b', '#a68a5b', '#7f5ba6'];
+  const colorFor = n => colors[[...n].reduce((a, c) => a + c.charCodeAt(0), 0) % colors.length];
+
+  const readImg = f => new Promise(res => {
+    if (!f) return res('');
+    const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(f);
+  });
+
+  function toast(msg) {
+    const t = $('toast'); t.textContent = msg; t.classList.add('on');
+    clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), 1600);
+  }
+
+  // ---------- 설정 → 회의 시작 ----------
+  $('setupForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    state.myName = $('myName').value.trim();
+    state.peerName = $('peerName').value.trim();
+    state.peerPhoto = await readImg($('peerPhoto').files[0]);
+    state.myPhoto = await readImg($('myPhoto').files[0]);
+    startMeeting();
+  });
+
+  function applyAvatar(el, initEl, name, photo) {
+    el.classList.toggle('has-photo', !!photo);
+    if (photo) { el.style.background = `url("${photo}") center / cover`; initEl.textContent = ''; }
+    else { el.style.background = colorFor(name); initEl.textContent = initials(name); }
+  }
+
+  function startMeeting() {
+    const id = [3, 3, 3].map(() => Math.floor(100 + Math.random() * 900)).join('-');
+    $('mid').textContent = id;
+    document.querySelectorAll('.mid2').forEach(e => e.textContent = id);
+    $('setup').classList.add('hidden');
+    $('meeting').classList.remove('hidden');
+
+    $('meLabel').textContent = state.myName;
+    $('peerLabel').textContent = state.peerName;
+    $('meNameBig').textContent = state.myName;
+    applyAvatar($('meAvatar'), $('meInit'), state.myName, state.myPhoto);
+    applyAvatar($('peerAvatar'), $('peerInit'), state.peerName, state.peerPhoto);
+    document.title = 'Meeting ID: ' + id;
+    renderControls();
+  }
+
+  // ---------- 컨트롤 렌더 ----------
+  function renderControls() {
+    $('muteIc').innerHTML = state.muted ? IC.micOff : IC.mic;
+    $('muteLbl').textContent = state.muted ? 'Unmute' : 'Mute';
+    $('meMic').innerHTML = state.muted ? '<span class="muted-ic">' + IC.micOff.replace('<svg', '<svg width="13" height="13"') + '</span>' : '';
+    $('videoIc').innerHTML = state.camOn ? IC.cam : IC.camOff;
+    $('videoLbl').textContent = state.camOn ? 'Stop Video' : 'Start Video';
+    $('tileMe').classList.toggle('cam-off', !state.camOn);
+    $('myVideo').classList.toggle('hidden', !state.camOn);
+    $('meAvatar').classList.toggle('hidden', state.camOn);
+  }
+
+  $('btnMute').onclick = () => { state.muted = !state.muted; renderControls(); };
+
+  $('btnVideo').onclick = async () => {
+    if (state.camOn) {
+      if (state.stream) state.stream.getTracks().forEach(t => t.stop());
+      state.stream = null; $('myVideo').srcObject = null;
+      state.camOn = false; renderControls(); return;
+    }
+    try {
+      state.stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      $('myVideo').srcObject = state.stream;
+      state.camOn = true; renderControls();
+    } catch (err) {
+      toast('카메라를 사용할 수 없습니다 (권한/HTTPS 확인)');
+    }
+  };
+
+  // ---------- 발언자 하이라이트 ----------
+  $('tileMe').onclick = () => { $('tileMe').classList.toggle('speaking'); };
+  $('tilePeer').onclick = () => { $('tilePeer').classList.toggle('speaking'); };
+
+  // ---------- 녹화 표시 ----------
+  $('btnRec').onclick = () => {
+    state.recPaused = !state.recPaused;
+    $('recInd').classList.toggle('paused', state.recPaused);
+    $('recInd').lastChild.textContent = state.recPaused ? 'Recording paused' : 'Recording...';
+  };
+
+  // ---------- 화면 공유(파일) ----------
+  const picker = $('shareFile');
+  $('btnShare').onclick = () => state.sharing ? stopShare() : picker.click();
+  $('newShare').onclick = () => picker.click();
+  $('stopShare').onclick = stopShare;
+  $('pauseShare').onclick = () => {
+    state.paused = !state.paused;
+    $('shared').classList.toggle('paused', state.paused);
+    $('pauseLbl').textContent = state.paused ? 'Resume Share' : 'Pause Share';
+  };
+
+  picker.addEventListener('change', () => {
+    const f = picker.files[0]; picker.value = '';
+    if (f) startShare(f);
+  });
+
+  async function startShare(file) {
+    if (state.fileUrl) URL.revokeObjectURL(state.fileUrl);
+    state.fileUrl = URL.createObjectURL(file);
+    const box = $('shared'); box.innerHTML = '';
+    const t = file.type, n = file.name.toLowerCase();
+    let el;
+    if (t.startsWith('image/')) { el = document.createElement('img'); el.src = state.fileUrl; }
+    else if (t.startsWith('video/')) { el = document.createElement('video'); el.src = state.fileUrl; el.controls = true; el.autoplay = true; el.muted = true; }
+    else if (t === 'application/pdf' || n.endsWith('.pdf')) { el = document.createElement('iframe'); el.src = state.fileUrl; }
+    else if (t.startsWith('text/') || /\.(txt|md|csv|json|log|js|py|html?)$/.test(n)) {
+      el = document.createElement('pre'); el.textContent = await file.text();
+    } else {
+      el = document.createElement('div'); el.className = 'generic';
+      el.innerHTML = '<svg viewBox="0 0 24 24" style="width:64px;height:64px"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/></svg><b></b>';
+      el.querySelector('b').textContent = file.name;
+    }
+    const who = document.createElement('div'); who.className = 'who'; who.textContent = state.myName + "'s screen";
+    const ov = document.createElement('div'); ov.className = 'paused-ov'; ov.textContent = 'SHARE PAUSED';
+    box.append(el, who, ov);
+    box.classList.remove('paused'); state.paused = false; $('pauseLbl').textContent = 'Pause Share';
+
+    state.sharing = true;
+    $('stage').classList.add('sharing');
+    $('sharebar').classList.add('on');
+    $('btnShare').lastChild.textContent = 'Stop Share';
+  }
+
+  function stopShare() {
+    state.sharing = false;
+    $('stage').classList.remove('sharing');
+    $('sharebar').classList.remove('on');
+    $('shared').innerHTML = '';
+    if (state.fileUrl) { URL.revokeObjectURL(state.fileUrl); state.fileUrl = null; }
+    $('btnShare').lastChild.textContent = 'Share Screen';
+  }
+
+  // ---------- 기타 버튼 ----------
+  document.querySelectorAll('[data-noop]').forEach(b => b.addEventListener('click', () => toast(b.dataset.noop)));
+  $('viewBtn').onclick = () => {
+    const sv = $('viewBtn').textContent === 'Speaker View';
+    $('viewBtn').textContent = sv ? 'Gallery View' : 'Speaker View';
+  };
+
+  $('btnEnd').onclick = () => {
+    if (!confirm('회의를 종료할까요?')) return;
+    stopShare();
+    if (state.stream) { state.stream.getTracks().forEach(t => t.stop()); state.stream = null; }
+    state.camOn = false; state.muted = true;
+    $('meeting').classList.add('hidden');
+    $('setup').classList.remove('hidden');
+    document.title = 'Meeting';
+  };
+})();
+</script>
+</body>
+</html>
