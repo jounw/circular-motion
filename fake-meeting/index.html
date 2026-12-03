@@ -17,7 +17,7 @@
     --red: #e02828;
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+  html, body { margin: 0; height: 100%; height: 100dvh; background: var(--bg); color: var(--text);
     font-family: -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", Roboto, sans-serif; overflow: hidden; }
   button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
   svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -39,7 +39,7 @@
   .hint { font-size: 12px; color: #777; margin-top: 4px; }
 
   /* ---------- Meeting ---------- */
-  #meeting { height: 100%; display: flex; flex-direction: column; position: relative; background: #000; }
+  #meeting { height: 100%; height: 100dvh; display: flex; flex-direction: column; position: relative; background: #000; }
   .topbar { height: 34px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; font-size: 12px; color: #ccc; flex: none; }
   .topbar .left, .topbar .right { display: flex; align-items: center; gap: 10px; flex: 1; }
   .topbar .right { justify-content: flex-end; }
@@ -57,18 +57,18 @@
     display: grid; place-items: center; cursor: pointer; min-height: 0; }
   .tile.speaking { border-color: var(--speak); }
   .tile video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; transform: scaleX(-1); }
-  .avatar { height: 78%; aspect-ratio: 1; max-width: 80%; display: grid; place-items: center; font-size: clamp(32px, 7vw, 90px); font-weight: 600;
-    color: #fff; background-size: cover; background-position: center; border-radius: 2px; }
-  .tile.cam-off .avatar:not(.has-photo) { background: none !important; aspect-ratio: auto; height: auto; font-size: clamp(18px, 3vw, 34px); font-weight: 500; color: #ddd; }
-  .tile.cam-off .avatar:not(.has-photo) > span { display: none; }
-  .avatar.has-photo em { display: none; }
+  .avatar { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 10px; }
+  .avatar img { max-width: 78%; max-height: 82%; object-fit: contain; display: block; }
+  .avatar .nm { font-size: clamp(20px, 3.2vw, 40px); font-weight: 400; color: #e4e4e4; text-align: center; word-break: break-word; }
+  .avatar.has-photo .nm { display: none; }
+  .avatar:not(.has-photo) img { display: none; }
   .namebar { position: absolute; left: 0; bottom: 0; display: flex; align-items: center; gap: 4px; padding: 2px 6px; font-size: 12px; background: rgba(0,0,0,.45); max-width: 100%; }
   .namebar svg { width: 13px; height: 13px; }
   .namebar .muted-ic { color: var(--red); }
 
   /* Share layout */
   .stage.sharing .tiles { flex: none; width: 200px; grid-template-columns: 1fr; grid-auto-rows: 120px; align-content: start; }
-  .stage.sharing .avatar { height: 70%; font-size: 30px; }
+  .stage.sharing .avatar .nm { font-size: 18px; }
   .shared { flex: 1; min-width: 0; background: #111; border: 1px solid #2a2a2a; display: none; position: relative; align-items: center; justify-content: center; overflow: hidden; }
   .stage.sharing .shared { display: flex; }
   .shared img, .shared video { max-width: 100%; max-height: 100%; object-fit: contain; }
@@ -170,12 +170,12 @@
     <div class="tiles" id="tiles">
       <div class="tile" id="tileMe">
         <video id="myVideo" autoplay playsinline muted class="hidden"></video>
-        <div class="avatar" id="meAvatar"><span id="meInit"></span><em id="meNameBig" style="font-style:normal"></em></div>
+        <div class="avatar" id="meAvatar"><img id="meImg" alt=""><div class="nm" id="meNm"></div></div>
         <div class="namebar"><span id="meMic"></span><span id="meLabel"></span></div>
       </div>
-      <div class="tile speaking" id="tilePeer">
-        <div class="avatar" id="peerAvatar"><span id="peerInit"></span></div>
-        <div class="namebar"><span id="peerLabel"></span></div>
+      <div class="tile" id="tilePeer">
+        <div class="avatar" id="peerAvatar"><img id="peerImg" alt=""><div class="nm" id="peerNm"></div></div>
+        <div class="namebar"><span id="peerMic"></span><span id="peerLabel"></span></div>
       </div>
     </div>
   </div>
@@ -244,10 +244,10 @@
     startMeeting();
   });
 
-  function applyAvatar(el, initEl, name, photo) {
+  function applyAvatar(el, img, nm, name, photo) {
     el.classList.toggle('has-photo', !!photo);
-    if (photo) { el.style.background = `url("${photo}") center / cover`; initEl.textContent = ''; }
-    else { el.style.background = colorFor(name); initEl.textContent = initials(name); }
+    if (photo) img.src = photo;
+    nm.textContent = name;
   }
 
   function startMeeting() {
@@ -259,9 +259,9 @@
 
     $('meLabel').textContent = state.myName;
     $('peerLabel').textContent = state.peerName;
-    $('meNameBig').textContent = state.myName;
-    applyAvatar($('meAvatar'), $('meInit'), state.myName, state.myPhoto);
-    applyAvatar($('peerAvatar'), $('peerInit'), state.peerName, state.peerPhoto);
+    applyAvatar($('meAvatar'), $('meImg'), $('meNm'), state.myName, state.myPhoto);
+    applyAvatar($('peerAvatar'), $('peerImg'), $('peerNm'), state.peerName, state.peerPhoto);
+    startTalk();
     document.title = 'Meeting ID: ' + id;
     renderControls();
   }
@@ -273,12 +273,11 @@
     $('meMic').innerHTML = state.muted ? '<span class="muted-ic">' + IC.micOff.replace('<svg', '<svg width="13" height="13"') + '</span>' : '';
     $('videoIc').innerHTML = state.camOn ? IC.cam : IC.camOff;
     $('videoLbl').textContent = state.camOn ? 'Stop Video' : 'Start Video';
-    $('tileMe').classList.toggle('cam-off', !state.camOn);
     $('myVideo').classList.toggle('hidden', !state.camOn);
     $('meAvatar').classList.toggle('hidden', state.camOn);
   }
 
-  $('btnMute').onclick = () => { state.muted = !state.muted; renderControls(); };
+  $('btnMute').onclick = () => { state.muted = !state.muted; renderControls(); if (state.muted) { talk.peer = false; clearTimeout(talk.timer); talk.timer = setTimeout(talkStep, rnd(2, 5) * 1000); } paintSpeakers(); };
 
   $('btnVideo').onclick = async () => {
     if (state.camOn) {
@@ -296,8 +295,31 @@
   };
 
   // ---------- 발언자 하이라이트 ----------
-  $('tileMe').onclick = () => { $('tileMe').classList.toggle('speaking'); };
-  $('tilePeer').onclick = () => { $('tilePeer').classList.toggle('speaking'); };
+  // Speaker simulation: while you are unmuted you are the speaker.
+  // While muted, the other person talks in random bursts with random pauses.
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const micG = '<svg viewBox="0 0 24 24" width="13" height="13" style="color:#2ec43c"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>';
+  const talk = { peer: false, timer: null };
+  function paintSpeakers() {
+    const meSpeak = !state.muted;
+    const peerSpeak = !meSpeak && talk.peer;
+    $('tileMe').classList.toggle('speaking', meSpeak);
+    $('tilePeer').classList.toggle('speaking', peerSpeak);
+    $('peerMic').innerHTML = peerSpeak ? micG : '';
+  }
+  function talkStep() {
+    clearTimeout(talk.timer);
+    if (state.muted) {
+      talk.peer = !talk.peer;
+      // speaking bursts 3-10s, silent gaps 2-7s
+      talk.timer = setTimeout(talkStep, (talk.peer ? rnd(3, 10) : rnd(2, 7)) * 1000);
+    } else {
+      talk.peer = false;
+      talk.timer = setTimeout(talkStep, 1000);
+    }
+    paintSpeakers();
+  }
+  function startTalk() { talk.peer = false; talk.timer = setTimeout(talkStep, rnd(1.5, 4) * 1000); paintSpeakers(); }
 
   // ---------- 녹화 표시 ----------
   $('btnRec').onclick = () => {
@@ -367,7 +389,7 @@
 
   $('btnEnd').onclick = () => {
     if (!confirm('End the meeting?')) return;
-    stopShare();
+    stopShare(); clearTimeout(talk.timer);
     if (state.stream) { state.stream.getTracks().forEach(t => t.stop()); state.stream = null; }
     state.camOn = false; state.muted = true;
     $('meeting').classList.add('hidden');
