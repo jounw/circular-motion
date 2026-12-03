@@ -79,6 +79,7 @@
 
   /* Share layout */
   .stage.sharing .tiles { flex: none; width: 200px; grid-template-columns: 1fr; grid-template-rows: none; grid-auto-rows: 120px; align-content: start; overflow-y: auto; scrollbar-width: none; }
+  .stage.sharing .tile.speaking { order: -1; }
   .stage.sharing .avatar .nm { font-size: 16px; }
   .shared { flex: 1; min-width: 0; background: #111; border: 1px solid #2a2a2a; display: none; position: relative; align-items: center; justify-content: center; overflow: hidden; }
   .stage.sharing .shared { display: flex; }
@@ -361,6 +362,7 @@
       p.tile.classList.toggle('speaking', on);
       p.mic.innerHTML = on ? micG : '';
     });
+    if (state.sharing) $('tiles').scrollTop = 0;
   }
   function talkStep() {
     clearTimeout(talk.timer);
@@ -424,6 +426,7 @@
 
     state.sharing = true;
     $('stage').classList.add('sharing');
+    $('tiles').scrollTop = 0;
     $('sharebar').classList.add('on');
     $('btnShare').lastChild.textContent = 'Stop Share';
   }
