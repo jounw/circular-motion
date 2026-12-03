@@ -749,7 +749,7 @@
     $('chatList').innerHTML = ''; unread = 0; updUnread(); closePanel(); $('partSearch').value = '';
     $('inviteModal').classList.remove('on');
     later(() => notice('Recording started'), 1200);
-    scheduleLeave(); scheduleNet(); scheduleChat(); wake();
+    scheduleNet(); scheduleChat(); wake();
   }
   function stopExtras() {
     clearInterval(timerIv); [idleT, leaveT, chatT, netT].forEach(clearTimeout);
