@@ -122,6 +122,18 @@
   .tb .badge { position: absolute; top: 0; left: 50%; margin-left: 6px; font-size: 10px; }
   .end { background: transparent; color: #f04b4b; font-weight: 600; font-size: 14px; padding: 8px 12px; white-space: nowrap; }
   .end:hover { background: #2c2c2c; }
+  .react { position: absolute; top: 6px; left: 6px; z-index: 3; font-size: 30px; line-height: 1; padding: 4px 6px; background: rgba(0,0,0,.45); border-radius: 10px; animation: pop .35s ease-out; pointer-events: none; }
+  .react.out { opacity: 0; transition: opacity .6s; }
+  @keyframes pop { from { transform: scale(.3) translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .tiles.d1 .react, .tiles.spk .tile:not(.main) .react { font-size: 20px; }
+  .rmenu { position: absolute; bottom: 62px; z-index: 40; background: #2a2a2a; border: 1px solid #444; border-radius: 10px; padding: 8px; display: none; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
+  .rmenu.on { display: block; }
+  .rmenu .emo { display: flex; gap: 2px; }
+  .rmenu .emo button { font-size: 26px; padding: 4px 6px; border-radius: 8px; line-height: 1.1; }
+  .rmenu .emo button:hover { background: #3a3a3a; transform: scale(1.15); }
+  .rmenu .hand { width: 100%; margin-top: 6px; padding: 7px; border-top: 1px solid #444; font-size: 13px; color: #ddd; border-radius: 0 0 6px 6px; }
+  .rmenu .hand:hover { background: #3a3a3a; }
+  .namebar .hand-ic { font-size: 12px; }
   .toast { position: absolute; bottom: 70px; left: 50%; transform: translateX(-50%); background: #333; color: #eee; padding: 8px 14px; border-radius: 6px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 30; }
   .toast.on { opacity: 1; }
 
@@ -188,7 +200,7 @@
       <div class="tile" id="tileMe">
         <video id="myVideo" autoplay playsinline muted class="hidden"></video>
         <div class="avatar" id="meAvatar"><img id="meImg" alt=""><div class="nm" id="meNm"></div></div>
-        <div class="namebar"><span id="meMic"></span><span id="meLabel"></span></div>
+        <div class="namebar"><span id="meHand"></span><span id="meMic"></span><span id="meLabel"></span></div>
       </div>
     </div>
   </div>
@@ -207,12 +219,19 @@
       <button class="tb" id="btnRec"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 9v6M15 9v6"/></svg><span id="recLbl">Pause/Stop Recording</span></button>
       <button class="tb" data-noop="Closed Caption"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 10c-2-1.5-4 0-4 2s2 3.500 4 2M18 10c-2-1.5-4 0-4 2s2 3.500 4 2"/></svg>Closed Caption</button>
       <button class="tb" data-noop="Breakout Rooms"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/></svg>Breakout Rooms</button>
-      <button class="tb" data-noop="Reactions"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14c1 2 2.500 3 4 3s3-1 4-3M9 9.500v.01M15 9.500v.01"/></svg>Reactions</button>
+      <button class="tb" id="btnReact"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14c1 2 2.500 3 4 3s3-1 4-3M9 9.500v.01M15 9.500v.01"/></svg>Reactions</button>
       <button class="tb" data-noop="More"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>More</button>
     </div>
     <div class="grp"><button class="end" id="btnEnd">End Meeting</button></div>
   </div>
 
+  <div class="rmenu" id="rmenu">
+    <div class="emo">
+      <button data-e="👏">👏</button><button data-e="👍">👍</button><button data-e="❤️">❤️</button>
+      <button data-e="😂">😂</button><button data-e="😮">😮</button><button data-e="🎉">🎉</button>
+    </div>
+    <button class="hand" id="handBtn">✋ Raise Hand</button>
+  </div>
   <div class="toast" id="toast"></div>
 </div>
 
@@ -335,6 +354,9 @@
     state.view = 'gallery'; state.mainIdx = 1; $('viewBtn').textContent = 'Gallery View';
     layoutTiles();
     startTalk();
+    state.hand = false; $('meHand').innerHTML = ''; $('handBtn').textContent = '✋ Raise Hand'; closeMenu();
+    document.querySelectorAll('.react').forEach(r => r.remove());
+    scheduleReact();
     document.title = 'Meeting ID: ' + id;
     renderControls();
   }
@@ -404,6 +426,48 @@
     paintSpeakers();
   }
   function startTalk() { talk.cur = -1; talk.last = -1; clearTimeout(talk.timer); talk.timer = setTimeout(talkStep, rnd(1.5, 4) * 1000); paintSpeakers(); }
+
+  // ---------- Reactions ----------
+  const REACTS = ['👏', '👍', '❤️', '😂', '😮', '🎉'];
+  let reactTimer = null;
+  function showReaction(tile, emoji) {
+    tile.querySelectorAll('.react').forEach(r => r.remove());
+    const r = document.createElement('div'); r.className = 'react'; r.textContent = emoji;
+    tile.appendChild(r);
+    setTimeout(() => r.classList.add('out'), 9000);
+    setTimeout(() => r.remove(), 9700);
+  }
+  function scheduleReact() {
+    clearTimeout(reactTimer);
+    reactTimer = setTimeout(() => {
+      if (state.peers.length && !$('meeting').classList.contains('hidden')) {
+        const peer = state.peers[Math.floor(Math.random() * state.peers.length)];
+        showReaction(peer.tile, REACTS[Math.floor(Math.random() * REACTS.length)]);
+      }
+      scheduleReact();
+    }, rnd(8, 25) * 1000);
+  }
+  function closeMenu() { $('rmenu').classList.remove('on'); }
+  $('btnReact').onclick = e => {
+    e.stopPropagation();
+    const m = $('rmenu');
+    if (m.classList.toggle('on')) {
+      const r = $('btnReact').getBoundingClientRect(), mr = m.getBoundingClientRect();
+      m.style.left = Math.max(6, Math.min(window.innerWidth - mr.width - 6, r.left + r.width / 2 - mr.width / 2)) + 'px';
+    }
+  };
+  $('rmenu').addEventListener('click', e => {
+    e.stopPropagation();
+    const b = e.target.closest('button[data-e]');
+    if (b) { showReaction($('tileMe'), b.dataset.e); closeMenu(); }
+  });
+  $('handBtn').onclick = () => {
+    state.hand = !state.hand;
+    $('meHand').innerHTML = state.hand ? '<span class="hand-ic">✋</span>' : '';
+    $('handBtn').textContent = state.hand ? '✋ Lower Hand' : '✋ Raise Hand';
+    closeMenu();
+  };
+  document.addEventListener('click', closeMenu);
 
   // ---------- 녹화 표시 ----------
   $('btnRec').onclick = () => {
@@ -475,7 +539,7 @@
 
   $('btnEnd').onclick = () => {
     if (!confirm('End the meeting?')) return;
-    stopShare(); clearTimeout(talk.timer);
+    stopShare(); clearTimeout(talk.timer); clearTimeout(reactTimer); closeMenu();
     if (state.stream) { state.stream.getTracks().forEach(t => t.stop()); state.stream = null; }
     state.camOn = false; state.muted = true;
     $('meeting').classList.add('hidden');
