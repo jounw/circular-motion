@@ -36,6 +36,14 @@
   .row > * { flex: 1; }
   .primary { width: 100%; margin-top: 22px; padding: 12px; border-radius: 8px; background: var(--green); color: #fff; font-weight: 600; font-size: 15px; }
   .primary:hover { filter: brightness(1.1); }
+  .prow { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .prow input[type=text] { flex: 1; min-width: 0; }
+  .card .pbtn { margin: 0; flex: none; font-size: 12px; color: var(--muted); border: 1px solid #444; border-radius: 8px; padding: 10px 10px; cursor: pointer; white-space: nowrap; }
+  .pbtn.set { color: #4cc35a; border-color: #2c6b34; }
+  .pbtn input { display: none; }
+  .xbtn { flex: none; width: 34px; height: 38px; border-radius: 8px; border: 1px solid #444; color: var(--muted); font-size: 18px; line-height: 1; }
+  .xbtn:hover { color: var(--red); border-color: var(--red); }
+  .addbtn { margin-top: 2px; font-size: 13px; color: var(--green); padding: 6px 2px; }
   .hint { font-size: 12px; color: #777; margin-top: 4px; }
 
   /* ---------- Meeting ---------- */
@@ -52,7 +60,10 @@
   .viewbtn { border: 1px solid #444; padding: 3px 10px; border-radius: 5px; font-size: 12px; }
 
   .stage { flex: 1; min-height: 0; display: flex; gap: 8px; padding: 4px 8px 8px; }
-  .tiles { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; min-width: 0; }
+  .tiles { flex: 1; display: grid; grid-template-columns: repeat(var(--cols, 2), 1fr); grid-template-rows: repeat(var(--rows, 1), minmax(0, 1fr)); gap: 4px; min-width: 0; }
+  .tiles.d1 .avatar .nm { font-size: clamp(16px, 2.2vw, 28px); }
+  .tiles.d2 .avatar .nm { font-size: clamp(13px, 1.6vw, 20px); }
+  .tiles.d1 .namebar, .tiles.d2 .namebar { font-size: 11px; }
   .tile { position: relative; background: var(--tile); border: 3px solid transparent; overflow: hidden;
     display: grid; place-items: center; cursor: pointer; min-height: 0; }
   .tile.speaking { border-color: var(--speak); }
@@ -67,8 +78,8 @@
   .namebar .muted-ic { color: var(--red); }
 
   /* Share layout */
-  .stage.sharing .tiles { flex: none; width: 200px; grid-template-columns: 1fr; grid-auto-rows: 120px; align-content: start; }
-  .stage.sharing .avatar .nm { font-size: 18px; }
+  .stage.sharing .tiles { flex: none; width: 200px; grid-template-columns: 1fr; grid-template-rows: none; grid-auto-rows: 120px; align-content: start; overflow-y: auto; scrollbar-width: none; }
+  .stage.sharing .avatar .nm { font-size: 16px; }
   .shared { flex: 1; min-width: 0; background: #111; border: 1px solid #2a2a2a; display: none; position: relative; align-items: center; justify-content: center; overflow: hidden; }
   .stage.sharing .shared { display: flex; }
   .shared img, .shared video { max-width: 100%; max-height: 100%; object-fit: contain; }
@@ -107,9 +118,8 @@
   .toast.on { opacity: 1; }
 
   @media (max-width: 700px) {
-    .tiles { grid-template-columns: 1fr; grid-auto-rows: 1fr; }
     .stage.sharing { flex-direction: column; }
-    .stage.sharing .tiles { width: auto; grid-template-columns: 1fr 1fr; grid-auto-rows: 90px; }
+    .stage.sharing .tiles { width: auto; max-height: 190px; grid-template-columns: 1fr 1fr; grid-auto-rows: 90px; }
     .sharebar { width: 230px; }
   }
 </style>
@@ -125,12 +135,10 @@
     <label for="myName">Your name</label>
     <input type="text" id="myName" placeholder="e.g. John Smith" value="" required maxlength="40">
 
-    <label for="peerName">Other person's name</label>
-    <input type="text" id="peerName" placeholder="e.g. Jill Anderson" value="" required maxlength="40">
-
-    <label for="peerPhoto">Other person's photo (optional)</label>
-    <input type="file" id="peerPhoto" accept="image/*">
-    <div class="hint">If empty, their initials are shown.</div>
+    <label>Other participants</label>
+    <div id="peerRows"></div>
+    <button type="button" class="addbtn" id="addPeer">+ Add participant</button>
+    <div class="hint">Photo is optional. Without one, the name is shown.</div>
 
     <label for="myPhoto">Your photo (optional, shown when camera is off)</label>
     <input type="file" id="myPhoto" accept="image/*">
@@ -173,10 +181,6 @@
         <div class="avatar" id="meAvatar"><img id="meImg" alt=""><div class="nm" id="meNm"></div></div>
         <div class="namebar"><span id="meMic"></span><span id="meLabel"></span></div>
       </div>
-      <div class="tile" id="tilePeer">
-        <div class="avatar" id="peerAvatar"><img id="peerImg" alt=""><div class="nm" id="peerNm"></div></div>
-        <div class="namebar"><span id="peerMic"></span><span id="peerLabel"></span></div>
-      </div>
     </div>
   </div>
 
@@ -187,7 +191,7 @@
     </div>
     <div class="grp">
       <button class="tb" data-noop="Invite"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M19 8v6M16 11h6"/></svg>Invite</button>
-      <button class="tb" data-noop="Manage Participants"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 5a3.5 3.5 0 010 6M18 14c2.5.5 3.5 2.5 3.5 5"/></svg>Manage Participants<span class="badge">2</span></button>
+      <button class="tb" data-noop="Manage Participants"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 5a3.5 3.5 0 010 6M18 14c2.5.5 3.5 2.5 3.5 5"/></svg>Manage Participants<span class="badge" id="partCount">2</span></button>
       <button class="tb" data-noop="Polls"><svg viewBox="0 0 24 24"><path d="M6 20V10M12 20V4M18 20v-7"/></svg>Polls</button>
       <button class="tb green" id="btnShare"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="1.5"/><path d="M12 14V8M9 10.5L12 8l3 2.5M8 21h8"/></svg>Share Screen</button>
       <button class="tb" data-noop="Chat"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg>Chat</button>
@@ -217,7 +221,7 @@
     camOff: '<svg viewBox="0 0 24 24"><rect x="3" y="6" width="12" height="12" rx="2"/><path d="M15 10l6-3v10l-6-3M3 3l18 18" style="stroke:#e02828"/></svg>',
   };
 
-  const state = { myName: '', peerName: '', peerPhoto: '', myPhoto: '', muted: true, camOn: false, stream: null,
+  const state = { myName: '', peers: [], myPhoto: '', muted: true, camOn: false, stream: null,
                   sharing: false, paused: false, fileUrl: null, recPaused: false };
 
   const initials = n => n.trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase() || '?';
@@ -234,13 +238,33 @@
     clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), 1600);
   }
 
-  // ---------- 설정 → 회의 시작 ----------
+  // ---------- Setup: participant rows ----------
+  const MAX_PEERS = 24;
+  function addRow(focus) {
+    if ($('peerRows').children.length >= MAX_PEERS) return;
+    const row = document.createElement('div'); row.className = 'prow';
+    row.innerHTML = '<input type="text" maxlength="40" placeholder="e.g. Jill Anderson">' +
+      '<label class="pbtn">Photo<input type="file" accept="image/*"></label>' +
+      '<button type="button" class="xbtn" title="Remove">&times;</button>';
+    const file = row.querySelector('input[type=file]'), btn = row.querySelector('.pbtn');
+    file.onchange = () => { btn.classList.toggle('set', !!file.files[0]); btn.firstChild.textContent = file.files[0] ? 'Photo \u2713' : 'Photo'; };
+    row.querySelector('.xbtn').onclick = () => { if ($('peerRows').children.length > 1) row.remove(); else row.querySelector('input[type=text]').value = ''; };
+    $('peerRows').appendChild(row);
+    if (focus) row.querySelector('input[type=text]').focus();
+  }
+  addRow(false);
+  $('addPeer').onclick = () => addRow(true);
+
   $('setupForm').addEventListener('submit', async e => {
     e.preventDefault();
     state.myName = $('myName').value.trim();
-    state.peerName = $('peerName').value.trim();
-    state.peerPhoto = await readImg($('peerPhoto').files[0]);
     state.myPhoto = await readImg($('myPhoto').files[0]);
+    state.peers = [];
+    for (const row of $('peerRows').children) {
+      const name = row.querySelector('input[type=text]').value.trim();
+      if (name) state.peers.push({ name, photo: await readImg(row.querySelector('input[type=file]').files[0]) });
+    }
+    if (!state.peers.length) { $('peerRows').querySelector('input[type=text]').focus(); return; }
     startMeeting();
   });
 
@@ -250,6 +274,28 @@
     nm.textContent = name;
   }
 
+  function buildPeerTile(peer) {
+    const t = document.createElement('div'); t.className = 'tile';
+    t.innerHTML = '<div class="avatar"><img alt=""><div class="nm"></div></div><div class="namebar"><span class="pmic"></span><span class="plabel"></span></div>';
+    const av = t.querySelector('.avatar');
+    applyAvatar(av, av.querySelector('img'), av.querySelector('.nm'), peer.name, peer.photo);
+    t.querySelector('.plabel').textContent = peer.name;
+    peer.tile = t; peer.mic = t.querySelector('.pmic');
+    $('tiles').appendChild(t);
+  }
+
+  function layoutTiles() {
+    const n = state.peers.length + 1;
+    let cols = n <= 1 ? 1 : n <= 6 ? (n <= 4 ? 2 : 3) : n <= 9 ? 3 : n <= 16 ? 4 : 5;
+    if (window.innerWidth < 700) cols = n <= 2 ? 1 : 2;
+    const el = $('tiles');
+    el.style.setProperty('--cols', cols);
+    el.style.setProperty('--rows', Math.ceil(n / cols));
+    el.classList.toggle('d1', n > 4);
+    el.classList.toggle('d2', n > 9);
+  }
+  window.addEventListener('resize', () => { if (state.peers.length) layoutTiles(); });
+
   function startMeeting() {
     const id = [3, 3, 3].map(() => Math.floor(100 + Math.random() * 900)).join('-');
     $('mid').textContent = id;
@@ -258,9 +304,11 @@
     $('meeting').classList.remove('hidden');
 
     $('meLabel').textContent = state.myName;
-    $('peerLabel').textContent = state.peerName;
     applyAvatar($('meAvatar'), $('meImg'), $('meNm'), state.myName, state.myPhoto);
-    applyAvatar($('peerAvatar'), $('peerImg'), $('peerNm'), state.peerName, state.peerPhoto);
+    [...$('tiles').querySelectorAll('.tile:not(#tileMe)')].forEach(t => t.remove());
+    state.peers.forEach(buildPeerTile);
+    $('partCount').textContent = state.peers.length + 1;
+    layoutTiles();
     startTalk();
     document.title = 'Meeting ID: ' + id;
     renderControls();
@@ -277,7 +325,12 @@
     $('meAvatar').classList.toggle('hidden', state.camOn);
   }
 
-  $('btnMute').onclick = () => { state.muted = !state.muted; renderControls(); if (state.muted) { talk.peer = false; clearTimeout(talk.timer); talk.timer = setTimeout(talkStep, rnd(2, 5) * 1000); } paintSpeakers(); };
+  $('btnMute').onclick = () => {
+    state.muted = !state.muted; renderControls();
+    clearTimeout(talk.timer); talk.cur = -1;
+    if (state.muted) talk.timer = setTimeout(talkStep, rnd(2, 5) * 1000);
+    paintSpeakers();
+  };
 
   $('btnVideo').onclick = async () => {
     if (state.camOn) {
@@ -296,30 +349,34 @@
 
   // ---------- 발언자 하이라이트 ----------
   // Speaker simulation: while you are unmuted you are the speaker.
-  // While muted, the other person talks in random bursts with random pauses.
+  // While muted, participants take turns talking in random bursts with random pauses.
   const rnd = (a, b) => a + Math.random() * (b - a);
   const micG = '<svg viewBox="0 0 24 24" width="13" height="13" style="color:#2ec43c"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>';
-  const talk = { peer: false, timer: null };
+  const talk = { cur: -1, last: -1, timer: null };
   function paintSpeakers() {
     const meSpeak = !state.muted;
-    const peerSpeak = !meSpeak && talk.peer;
     $('tileMe').classList.toggle('speaking', meSpeak);
-    $('tilePeer').classList.toggle('speaking', peerSpeak);
-    $('peerMic').innerHTML = peerSpeak ? micG : '';
+    state.peers.forEach((p, i) => {
+      const on = !meSpeak && talk.cur === i;
+      p.tile.classList.toggle('speaking', on);
+      p.mic.innerHTML = on ? micG : '';
+    });
   }
   function talkStep() {
     clearTimeout(talk.timer);
-    if (state.muted) {
-      talk.peer = !talk.peer;
-      // speaking bursts 3-10s, silent gaps 2-7s
-      talk.timer = setTimeout(talkStep, (talk.peer ? rnd(3, 10) : rnd(2, 7)) * 1000);
-    } else {
-      talk.peer = false;
-      talk.timer = setTimeout(talkStep, 1000);
+    if (!state.muted) { talk.cur = -1; paintSpeakers(); return; }
+    const n = state.peers.length;
+    if (talk.cur >= 0) {                       // stop talking, pause
+      talk.last = talk.cur; talk.cur = -1;
+      talk.timer = setTimeout(talkStep, (n > 1 ? rnd(1, 4) : rnd(2, 7)) * 1000);
+    } else {                                   // someone starts talking (3-10s)
+      let i; do { i = Math.floor(Math.random() * n); } while (n > 1 && i === talk.last);
+      talk.cur = i;
+      talk.timer = setTimeout(talkStep, rnd(3, 10) * 1000);
     }
     paintSpeakers();
   }
-  function startTalk() { talk.peer = false; talk.timer = setTimeout(talkStep, rnd(1.5, 4) * 1000); paintSpeakers(); }
+  function startTalk() { talk.cur = -1; talk.last = -1; clearTimeout(talk.timer); talk.timer = setTimeout(talkStep, rnd(1.5, 4) * 1000); paintSpeakers(); }
 
   // ---------- 녹화 표시 ----------
   $('btnRec').onclick = () => {
